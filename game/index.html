@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — a physics sandbox</title>
+<style>
+  :root {
+    --ink: #2b1e14;
+    --panel: #fff6e6;
+    --panel-edge: #d9b380;
+    --accent: #e8734a;
+    --accent-dark: #c85a32;
+    --sky: #3a2b5c;
+    --good: #3f9e57;
+    --bad: #c0392b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: linear-gradient(180deg, #241a3d 0%, #4a2c55 45%, #7a3b4d 100%);
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+  }
+  #app { display: flex; flex-direction: column; height: 100vh; max-width: 1320px; margin: 0 auto; padding: 10px 12px; gap: 8px; }
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: var(--panel); border: 2px solid var(--panel-edge); border-radius: 12px;
+    padding: 8px 14px; box-shadow: 0 3px 0 rgba(0,0,0,.25);
+  }
+  header h1 { font-size: 26px; letter-spacing: 1px; color: var(--accent-dark); white-space: nowrap; }
+  header h1 span { color: var(--ink); font-size: 14px; letter-spacing: 0; font-weight: normal; }
+  #modeTabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    border: 2px solid var(--panel-edge); background: #f7e8c8; color: var(--ink);
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: bold; cursor: pointer;
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent-dark); color: #fff; }
+  #statusLine { margin-left: auto; font-size: 13px; font-weight: bold; text-align: right; min-width: 170px; }
+  #statusLine .stars { color: #e8a100; font-size: 16px; letter-spacing: 2px; }
+
+  #toolbar {
+    display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap;
+    background: var(--panel); border: 2px solid var(--panel-edge); border-radius: 12px;
+    padding: 7px 10px; box-shadow: 0 3px 0 rgba(0,0,0,.25);
+  }
+  .tool {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    min-width: 64px; padding: 6px 8px; border-radius: 9px; cursor: pointer;
+    border: 2px solid transparent; background: #fbf0d3; user-select: none;
+  }
+  .tool:hover { border-color: var(--panel-edge); }
+  .tool.active { background: #ffe1c2; border-color: var(--accent); }
+  .tool .glyph { font-size: 22px; line-height: 1; }
+  .tool .name { font-size: 11px; font-weight: bold; }
+  .tool .cost { font-size: 10px; color: #7a5a34; }
+  .tool-sep { width: 2px; background: var(--panel-edge); margin: 4px 2px; border-radius: 2px; }
+  .tool-btn { justify-content: center; min-width: 52px; }
+  #budgetBox { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: bold; }
+  #budgetBox .pill { background: #2b1e14; color: #ffe9b0; border-radius: 999px; padding: 5px 12px; }
+
+  #stage { position: relative; flex: 1; min-height: 0; border-radius: 12px; overflow: hidden;
+    border: 2px solid rgba(255,255,255,.25); box-shadow: 0 4px 18px rgba(0,0,0,.35);
+    display: flex; align-items: center; justify-content: center; background: #241a3d; }
+  /* The canvas keeps its 16:9 shape and letterboxes inside the stage. */
+  #gameCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; cursor: crosshair; touch-action: none; }
+  #hintBar {
+    position: absolute; left: 10px; bottom: 10px; max-width: 62%;
+    background: rgba(43,30,20,.82); color: #ffe9b0; border-radius: 9px; padding: 7px 11px;
+    font-size: 12.5px; line-height: 1.45; pointer-events: none;
+  }
+  #goalBanner {
+    position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+    background: rgba(255,246,230,.95); border: 2px solid var(--panel-edge); border-radius: 10px;
+    padding: 7px 14px; font-size: 13.5px; font-weight: bold; text-align: center; white-space: nowrap;
+    box-shadow: 0 3px 0 rgba(0,0,0,.25);
+  }
+  #goalBanner small { display: block; font-weight: normal; font-size: 11.5px; color: #7a5a34; }
+  #resultCard {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    background: var(--panel); border: 3px solid var(--accent); border-radius: 16px;
+    padding: 22px 30px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    display: none; min-width: 320px;
+  }
+  #resultCard.show { display: block; }
+  #resultCard h2 { font-size: 26px; color: var(--accent-dark); margin-bottom: 6px; }
+  #resultCard .big-stars { font-size: 40px; color: #e8a100; letter-spacing: 6px; margin: 6px 0; }
+  #resultCard p { font-size: 14px; margin: 6px 0 14px; }
+  #resultCard button, #soundBtn {
+    background: var(--accent); color: #fff; border: none; border-radius: 999px;
+    padding: 9px 20px; font-size: 14px; font-weight: bold; cursor: pointer;
+  }
+  #resultCard button:hover { background: var(--accent-dark); }
+  footer { display: flex; gap: 14px; align-items: center; color: #f5d9b8; font-size: 12px; padding: 0 4px; }
+  footer kbd { background: rgba(255,255,255,.16); border-radius: 4px; padding: 1px 6px; font-family: inherit; }
+  #soundBtn { margin-left: auto; padding: 5px 14px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🔧 TUMBLEWORKS <span>— build it, break it, fly it</span></h1>
+    <nav id="modeTabs" aria-label="Game modes">
+      <button class="tab active" data-mode="sandbox">🏖️ Free Play</button>
+      <button class="tab" data-mode="bridge">🌉 Bridge the Gap</button>
+      <button class="tab" data-mode="tower">🏰 Topple the Tower</button>
+      <button class="tab" data-mode="flight">🚀 Fly the Cart</button>
+    </nav>
+    <div id="statusLine"><span id="scoreText">Parts: 0</span><br><span class="stars" id="starText">☆☆☆</span></div>
+  </header>
+
+  <div id="toolbar" aria-label="Build toolbar">
+    <div class="tool active" data-part="wood" title="Wood beam — light, snaps under strain"><span class="glyph">🪵</span><span class="name">Wood Beam</span><span class="cost">drag to place</span></div>
+    <div class="tool" data-part="steel" title="Steel beam — heavy, strong, pricey"><span class="glyph">🔩</span><span class="name">Steel Beam</span><span class="cost">drag to place</span></div>
+    <div class="tool" data-part="wheel" title="Wheel — rolls, great for carts"><span class="glyph">🛞</span><span class="name">Wheel</span><span class="cost">click to drop</span></div>
+    <div class="tool" data-part="spring" title="Spring — stretchy connector, bounces"><span class="glyph">〰️</span><span class="name">Spring</span><span class="cost">drag to place</span></div>
+    <div class="tool" data-part="rope" title="Rope — hangs, swings, never snaps"><span class="glyph">🪢</span><span class="name">Rope</span><span class="cost">drag to hang</span></div>
+    <div class="tool" data-part="balloon" title="Balloon — lifts whatever it holds"><span class="glyph">🎈</span><span class="name">Balloon</span><span class="cost">click to drop</span></div>
+    <div class="tool" data-part="rocket" title="Rocket — press SPACE to ignite"><span class="glyph">🚀</span><span class="name">Rocket</span><span class="cost">click to drop</span></div>
+    <div class="tool" data-part="weight" title="Weight block — heavy, smashes things"><span class="glyph">🧱</span><span class="name">Weight</span><span class="cost">click to drop</span></div>
+    <div class="tool" data-part="ball" title="Ball — bouncy, knock things over"><span class="glyph">⚽</span><span class="name">Ball</span><span class="cost">click to drop</span></div>
+    <div class="tool-sep"></div>
+    <div class="tool tool-btn" id="eraseBtn" title="Erase parts (E)"><span class="glyph">🧽</span><span class="name">Erase</span></div>
+    <div class="tool tool-btn" id="undoBtn" title="Undo (Ctrl+Z)"><span class="glyph">↩️</span><span class="name">Undo</span></div>
+    <div class="tool tool-btn" id="playBtn" title="Pause / resume (P)"><span class="glyph">⏸️</span><span class="name">Pause</span></div>
+    <div class="tool tool-btn" id="slowBtn" title="Slow motion (S)"><span class="glyph">🐢</span><span class="name">Slow-Mo</span></div>
+    <div class="tool tool-btn" id="gravBtn" title="Flip gravity (G)"><span class="glyph">🔄</span><span class="name">Flip Grav</span></div>
+    <div class="tool tool-btn" id="clearBtn" title="Clear your build (C)"><span class="glyph">🗑️</span><span class="name">Clear</span></div>
+    <div id="budgetBox"><span class="pill" id="budgetPill">Budget ∞</span><span class="pill" id="timerPill">⏱ 0:00</span></div>
+  </div>
+
+  <div id="stage">
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
+    <div id="goalBanner">Free Play — build anything, then watch it tumble.<small>Drag a part from the toolbar onto the ground. Press P to pause.</small></div>
+    <div id="hintBar">Drag on the ground to place beams, springs and ropes. Click to drop wheels, balloons, rockets, weights and balls. <b>SPACE</b> fires rockets · <b>R</b> rotates the ghost · <b>E</b> erase · <b>Ctrl+Z</b> undo · <b>P</b> pause · <b>S</b> slow-mo · <b>G</b> flip gravity.</div>
+    <div id="resultCard">
+      <h2 id="resultTitle">Challenge complete!</h2>
+      <div class="big-stars" id="resultStars">★★★</div>
+      <p id="resultText"></p>
+      <button id="resultNext">Next challenge →</button>
+      <button id="resultRetry" style="background:#7a5a34;margin-left:8px">Replay</button>
+    </div>
+  </div>
+
+  <footer>
+    <span><kbd>Drag</kbd> place · <kbd>R</kbd> rotate ghost · <kbd>Space</kbd> ignite rockets</span>
+    <span>Verlet physics, built from scratch — no libraries, no network.</span>
+    <button id="soundBtn">🔊 Sound on</button>
+  </footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
